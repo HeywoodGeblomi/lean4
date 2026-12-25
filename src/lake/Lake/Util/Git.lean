@@ -106,7 +106,7 @@ public def cwd : GitRepo := ⟨"."⟩
   return out.exitCode = 0
 
 public def clone (url : String) (repo : GitRepo) : LogIO PUnit  :=
-  proc {cmd := "git", args := #["clone", url, repo.dir.toString]} (quiet := true)
+  proc {cmd := "git", args := #["clone", "--", url, repo.dir.toString]} (quiet := true)
 
 public def quietInit (repo : GitRepo) : LogIO PUnit  :=
   repo.execGit #["init", "-q"]
@@ -118,16 +118,16 @@ public def insideWorkTree (repo : GitRepo) : BaseIO Bool := do
   repo.testGit #["rev-parse", "--is-inside-work-tree"]
 
 public def fetch (repo : GitRepo) (remote := Git.defaultRemote) : LogIO PUnit  :=
-  repo.execGit #["fetch", "--tags", "--force", remote]
+  repo.execGit #["fetch", "--tags", "--force", "--end-of-options", remote]
 
 public def addWorktreeDetach (path : FilePath) (rev : GitRev) (repo : GitRepo) : LogIO PUnit :=
-  repo.execGit #["worktree", "add", "--detach", path.toString, rev]
+  repo.execGit #["worktree", "add", "--detach", "--", path.toString, rev]
 
 public def checkoutBranch (branch : String) (repo : GitRepo) : LogIO PUnit :=
   repo.execGit #["checkout", "-B", branch]
 
 public def checkoutDetach (hash : String) (repo : GitRepo) : LogIO PUnit  :=
-  repo.execGit #["checkout", "--detach", hash, "--"]
+  repo.execGit #["checkout", "--detach", "--end-of-options", hash, "--"]
 
 public def gcAuto (repo : GitRepo) : LogIO PUnit :=
   repo.execGit #["gc", "--auto"]
@@ -160,7 +160,7 @@ public def getHeadRevision (repo : GitRepo) : LogIO GitRev := do
 
 public def fetchRevision? (repo : GitRepo) (remote : String) (rev : GitRev) : LogIO (Option GitRev) := do
   -- `--refetch` is expensive and not needed here as Lake uses a single, fixed filter
-  let args := #["fetch", "--tags", "--force", "--filter=tree:0", remote, rev]
+  let args := #["fetch", "--tags", "--force", "--filter=tree:0", "--end-of-options", remote, rev]
   if (← repo.testExecGit args) then
     let some rev ← repo.resolveRevision? .fetchHead
       | error s!"{repo}: could not resolve 'FETCH_HEAD' to a commit after fetching; \
@@ -189,24 +189,24 @@ public def branchExists (rev : GitRev) (repo : GitRepo) : BaseIO Bool := do
 
 public def revisionExists (rev : GitRev) (repo : GitRepo) : BaseIO Bool := do
   -- `^0` rather than `^{commit}`, as in `findCommit?`
-  repo.testGit #["rev-parse", "--verify", rev ++ "^0"]
+  repo.testGit #["rev-parse", "--verify", "--end-of-options", rev ++ "^0"]
 
 public def getTags (repo : GitRepo) : BaseIO (List String) := do
   let some out ← repo.captureGit? #["tag"] | return []
   return out.split '\n' |>.toStringList
 
 public def findTag? (rev : GitRev := .head) (repo : GitRepo) : BaseIO (Option String) := do
-  repo.captureGit? #["describe", "--tags", "--exact-match", rev]
+  repo.captureGit? #["describe", "--tags", "--exact-match", "--end-of-options", rev]
 
 public def getRemoteUrl?
   (remote := Git.defaultRemote) (repo : GitRepo)
 : BaseIO (Option String) := repo.captureGit? #["remote", "get-url", remote]
 
 public def addRemote (remote : String) (url : String) (repo : GitRepo) : LogIO Unit :=
-  repo.execGit #["remote", "add", remote, url]
+  repo.execGit #["remote", "add", "--", remote, url]
 
 public def setRemoteUrl (remote : String) (url : String) (repo : GitRepo) : LogIO Unit :=
-  repo.execGit #["remote", "set-url", remote, url]
+  repo.execGit #["remote", "set-url", "--", remote, url]
 
 public def getFilteredRemoteUrl?
   (remote := Git.defaultRemote) (repo : GitRepo)
